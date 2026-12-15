@@ -1,6 +1,8 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
+import spiritMini from './spirit-mini.webp';
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
@@ -11,32 +13,10 @@ export default function Navbar() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {/* Da md in su: due lati uguali, cosi' i link restano al centro esatto */}
             <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between h-20">
-                {/* Brand Logo + Mini Ghost SVG */}
+                {/* Brand Logo + Mini Ghost */}
                 <a href="#home" className="flex items-center gap-3 group md:justify-self-start">
                     <div className="w-10 h-10 rounded-xl bg-graphite border border-white/15 flex items-center justify-center p-1.5 group-hover:border-white/50 transition-colors">
-                        <svg viewBox="0 0 100 100" className="w-full h-full">
-                            <defs>
-                                <linearGradient id="miniGhostGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                    <stop offset="0%" stopColor="#FFFFFF"/>
-                                    <stop offset="50%" stopColor="#A1A1AA"/>
-                                    <stop offset="100%" stopColor="#3F3F46"/>
-                                </linearGradient>
-                            </defs>
-                            {/* Side spikes */}
-                            <polygon points="12,18 35,32 24,45" fill="url(#miniGhostGrad)"/>
-                            <polygon points="88,18 65,32 76,45" fill="url(#miniGhostGrad)"/>
-                            <polygon points="8,48 28,46 22,60" fill="#71717A"/>
-                            <polygon points="92,48 72,46 78,60" fill="#71717A"/>
-                            {/* Head */}
-                            <circle cx="50" cy="52" r="30" fill="url(#miniGhostGrad)"/>
-                            {/* Eyes */}
-                            <polygon points="32,46 45,52 35,58" fill="#09090B"/>
-                            <polygon points="68,46 55,52 65,58" fill="#09090B"/>
-                            <circle cx="38" cy="52" r="2" fill="#FFFFFF"/>
-                            <circle cx="62" cy="52" r="2" fill="#FFFFFF"/>
-                            {/* Jagged smile */}
-                            <polygon points="34,66 40,72 45,67 50,73 55,67 60,72 66,66 60,77 40,77" fill="#09090B"/>
-                        </svg>
+                        <Image src={spiritMini} alt="" unoptimized className="w-full h-auto" />
                     </div>
                     <span className="font-display font-bold text-2xl tracking-wider text-white">PHANTOMM</span>
                 </a>
