@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import type { Activity, RosterMember, RosterTier, Status } from '@/lib/types';
 import { useLiveRoster } from './LiveRoster';
 
@@ -66,25 +66,58 @@ export default function Roster() {
   );
 }
 
+/** Sezione di un ruolo: il titolo la apre e la chiude. */
 function Tier({ tier, rank }: { tier: RosterTier; rank: number }) {
+  const [open, setOpen] = useState(true);
+  const panel = useId();
   return (
     <div>
-      <div className="flex items-center gap-4">
-        <span className="text-xs font-mono text-silver/60">R{rank}</span>
-        <h3 className="font-display font-bold text-xl sm:text-2xl text-white uppercase tracking-[0.12em] whitespace-nowrap">
-          {tier.role}
-        </h3>
-        <div className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent" />
-        <span className="text-xs font-mono text-silver">{tier.members.length}</span>
-      </div>
-      <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {tier.members.length > 0 ? (
-          tier.members.map((m, i) => <MemberCard key={`${m.name}-${i}`} member={m} role={tier.role} />)
-        ) : (
-          <div className="rounded-2xl border border-dashed border-white/10 p-4 text-xs font-mono uppercase tracking-wider text-silver/40">
-            &mdash; VACANT
+      <h3>
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={panel}
+          className="group flex w-full items-center gap-3 sm:gap-4 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-4 focus-visible:ring-offset-obsidian"
+        >
+          <span className="text-xs font-mono text-silver/60">R{rank}</span>
+          <span className="min-w-0 truncate font-display font-bold text-lg sm:text-2xl text-white uppercase tracking-[0.08em] sm:tracking-[0.12em]">
+            {tier.role}
+          </span>
+          <span className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent" />
+          <span className="text-xs font-mono text-silver">{tier.members.length}</span>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-charcoal text-silver transition-colors group-hover:border-white/40 group-hover:text-white">
+            <svg
+              className={`h-4 w-4 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 9l6 6 6-6" />
+            </svg>
+          </span>
+        </button>
+      </h3>
+      {/* I margini negativi lasciano spazio all'ombra delle schede, che altrimenti verrebbe tagliata */}
+      <div
+        id={panel}
+        inert={!open}
+        className={`grid transition-[grid-template-rows,margin,opacity] duration-300 ease-out ${
+          open ? 'grid-rows-[1fr] -mb-12 opacity-100' : 'grid-rows-[0fr] opacity-0'
+        }`}
+      >
+        <div className="-mx-4 min-h-0 overflow-hidden">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-4 pt-5 pb-12">
+            {tier.members.length > 0 ? (
+              tier.members.map((m, i) => <MemberCard key={`${m.name}-${i}`} member={m} role={tier.role} />)
+            ) : (
+              <div className="rounded-2xl border border-dashed border-white/10 p-4 text-xs font-mono uppercase tracking-wider text-silver/40">
+                &mdash; VACANT
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
@@ -138,10 +171,129 @@ function MemberCard({ member, role }: { member: RosterMember; role: string }) {
         {status.label}
       </div>
 
-      {member.activities.map((a) => (
-        <ActivityBox key={`${a.verb}-${a.title}`} activity={a} />
+      {member.activities.map((a) =>
+        a.kind === 'voice' ? (
+          <VoiceBox key="voice" activity={a} member={member} />
+        ) : (
+          <ActivityBox key={`${a.verb}-${a.title}`} activity={a} />
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Nome usato per i canali privati: non si sa quale sia, quindi nemmeno chi c'e' insieme. */
+const PRIVATE_CHANNEL = 'Voice channel';
+const MAX_FACES = 4;
+
+const VOICE_ICONS = {
+  Muted: 'M3 3l18 18M9 9v2a3 3 0 005.1 2.1M15 10.5V6a3 3 0 00-5.9-.7M5.5 11a6.5 6.5 0 0010.9 4.8M18.5 11a6.5 6.5 0 01-.6 2.7M12 17.5V21',
+  Deafened:
+    'M3 3l18 18M4 15v-2a8 8 0 012.3-5.6M9.5 5.4A8 8 0 0120 13v2.5M4 15h2.5a1 1 0 011 1v3a1 1 0 01-1 1H6a2 2 0 01-2-2v-3z',
+  screen: 'M3.5 5h17v11h-17zM8.5 20h7M12 16v4',
+};
+
+/** Chat vocale: canale, microfono e chi altro del roster e' nello stesso canale. */
+function VoiceBox({ activity, member }: { activity: Activity; member: RosterMember }) {
+  const { tiers } = useLiveRoster();
+  const { title, verb, detail } = activity;
+  const sharing = verb === 'Sharing screen';
+  const others =
+    title === PRIVATE_CHANNEL
+      ? []
+      : tiers
+          .flatMap((t) => t.members)
+          .filter((m) => m !== member && m.activities.some((a) => a.kind === 'voice' && a.title === title));
+  const names = others.map((m) => m.name).join(', ');
+
+  return (
+    <div
+      style={{ '--vc': '124 138 255' } as CSSProperties}
+      className="mt-3 w-full overflow-hidden rounded-xl border border-[rgb(var(--vc)/0.3)] bg-black/50 bg-[linear-gradient(115deg,rgb(var(--vc)/0.2),rgb(var(--vc)/0.05)_65%)] text-left"
+    >
+      <div className="flex items-center gap-3 p-2.5">
+        <SoundBars still={detail !== null} />
+        <div className="min-w-0 flex-1">
+          <div className="flex h-4 items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[#AEB8FF]">
+            {sharing ? (
+              <LineIcon d={VOICE_ICONS.screen} className="h-3 w-3 shrink-0" />
+            ) : (
+              <ActivityIcon kind="voice" className="h-3 w-3 shrink-0" />
+            )}
+            <span className="truncate">{verb}</span>
+            {sharing && (
+              <span className="ml-auto shrink-0 rounded bg-[#F23F43] px-1.5 py-[3px] leading-none tracking-wider text-white">
+                Live
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="min-w-0 truncate text-sm font-semibold leading-snug text-white" title={title}>
+              {title}
+            </span>
+            {detail && (
+              <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded border border-white/10 bg-white/[0.07] px-1.5 py-[3px] text-[10px] font-semibold leading-none text-platinum">
+                {detail in VOICE_ICONS && (
+                  <LineIcon d={VOICE_ICONS[detail as keyof typeof VOICE_ICONS]} className="h-3 w-3 text-[#FF8286]" />
+                )}
+                {detail}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+      {others.length > 0 && (
+        <div className="flex items-center gap-2.5 border-t border-[rgb(var(--vc)/0.16)] bg-black/25 px-2.5 py-2">
+          <div className="flex shrink-0 -space-x-1.5">
+            {others.slice(0, MAX_FACES).map((m, i) => (
+              <Face key={`${m.handle}-${i}`} member={m} />
+            ))}
+          </div>
+          <span className="min-w-0 truncate text-[11px] text-silver" title={names}>
+            with <span className="font-semibold text-platinum">{names}</span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Barrette audio: ferme e basse se il microfono e' spento. */
+function SoundBars({ still }: { still: boolean }) {
+  return (
+    <div
+      className={`flex h-10 w-10 shrink-0 items-center justify-center gap-[3px] rounded-lg bg-[rgb(var(--vc)/0.2)] ${
+        still ? 'text-silver/70' : 'text-[#C3CAFF]'
+      }`}
+      aria-hidden="true"
+    >
+      {['-0.9s', '-0.35s', '-0.6s', '-0.1s'].map((delay) => (
+        <span
+          key={delay}
+          style={{ animationDelay: delay }}
+          className={`h-5 w-[3px] rounded-full bg-current ${still ? 'scale-y-[0.2]' : 'animate-voice-bar'}`}
+        />
       ))}
     </div>
+  );
+}
+
+function Face({ member }: { member: RosterMember }) {
+  return (
+    <span className="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-graphite text-[10px] font-bold text-silver ring-2 ring-[#111119]">
+      {initialOf(member.name)}
+      {member.avatar && (
+        <SafeImage key={member.avatar} src={member.avatar} alt="" className="absolute inset-0 h-full w-full object-cover" />
+      )}
+    </span>
+  );
+}
+
+function LineIcon({ d, className }: { d: string; className: string }) {
+  return (
+    <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d={d} />
+    </svg>
   );
 }
 
@@ -199,16 +351,17 @@ function StatusIcon({ status, className }: { status: Status; className: string }
   );
 }
 
+const initialOf = (name: string) => (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
+
 function Avatar({ member }: { member: RosterMember }) {
   const frame =
     member.status === 'offline'
       ? 'border-white/15'
       : 'border-[rgb(var(--st)/0.7)] shadow-[0_0_22px_rgb(var(--st)/0.28)]';
-  const initial = (member.name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
   return (
     <div className="relative shrink-0 w-20 h-20">
       <div className={`absolute inset-0 rounded-2xl bg-graphite border-2 ${frame} flex items-center justify-center font-display font-bold text-2xl text-silver`}>
-        {initial}
+        {initialOf(member.name)}
       </div>
       {member.avatar && (
         <SafeImage

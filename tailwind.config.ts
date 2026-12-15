@@ -22,6 +22,7 @@ const config: Config = {
         float: 'float 6s ease-in-out infinite',
         'grid-move': 'gridMove 20s linear infinite',
         'status-pulse': 'statusPulse 2.6s ease-out infinite',
+        'voice-bar': 'voiceBar 1.1s ease-in-out infinite',
       },
       keyframes: {
         float: {
@@ -31,6 +32,10 @@ const config: Config = {
         gridMove: {
           '0%': { backgroundPosition: '0px 0px' },
           '100%': { backgroundPosition: '60px 60px' },
+        },
+        voiceBar: {
+          '0%, 100%': { transform: 'scaleY(0.3)' },
+          '50%': { transform: 'scaleY(1)' },
         },
         statusPulse: {
           '0%': { transform: 'scale(1)', opacity: '0.8' },
