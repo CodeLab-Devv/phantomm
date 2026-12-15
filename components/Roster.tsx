@@ -1,14 +1,35 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { Activity, RosterMember, RosterTier, Status } from '@/lib/types';
 import { useLiveRoster } from './LiveRoster';
 
-const STATUS: Record<Status, { label: string; dot: string; text: string; glow: string }> = {
-  online: { label: 'Online', dot: 'bg-[#23A55A]', text: 'text-[#23A55A]', glow: 'via-[#23A55A]/70' },
-  idle: { label: 'Idle', dot: 'bg-[#F0B232]', text: 'text-[#F0B232]', glow: 'via-[#F0B232]/70' },
-  dnd: { label: 'Do Not Disturb', dot: 'bg-[#E03345]', text: 'text-[#E03345]', glow: 'via-[#E03345]/70' },
-  offline: { label: 'Offline', dot: 'bg-[#80848E]', text: 'text-[#80848E]', glow: 'via-white/10' },
+/** Ogni stato ha un colore (rgb, usato con trasparenze diverse) e una forma sua, come su Discord. */
+const STATUS: Record<Status, { label: string; rgb: string; text: string; icon: string }> = {
+  online: {
+    label: 'Online',
+    rgb: '43 196 107',
+    text: 'text-[#5EE39A]',
+    icon: 'M8 0a8 8 0 100 16A8 8 0 008 0z',
+  },
+  idle: {
+    label: 'Idle',
+    rgb: '240 178 50',
+    text: 'text-[#F8CB6B]',
+    icon: 'M10.4.37A8 8 0 11.37 10.4 7.5 7.5 0 0010.4.37z',
+  },
+  dnd: {
+    label: 'Do Not Disturb',
+    rgb: '242 63 67',
+    text: 'text-[#FF8286]',
+    icon: 'M8 0a8 8 0 100 16A8 8 0 008 0zM4.75 6.4h6.5a1.6 1.6 0 010 3.2h-6.5a1.6 1.6 0 010-3.2z',
+  },
+  offline: {
+    label: 'Offline',
+    rgb: '128 132 142',
+    text: 'text-silver',
+    icon: 'M8 0a8 8 0 100 16A8 8 0 008 0zM8 4a4 4 0 100 8 4 4 0 000-8z',
+  },
 };
 
 export default function Roster() {
@@ -71,13 +92,23 @@ function Tier({ tier, rank }: { tier: RosterTier; rank: number }) {
 
 function MemberCard({ member, role }: { member: RosterMember; role: string }) {
   const status = STATUS[member.status];
+  const offline = member.status === 'offline';
   return (
     <div
-      className={`glass-card relative overflow-hidden rounded-2xl p-5 flex flex-col items-center text-center border border-white/10${
-        member.status === 'offline' ? ' opacity-60' : ''
+      style={{ '--st': status.rgb } as CSSProperties}
+      className={`glass-card relative isolate overflow-hidden rounded-2xl p-5 flex flex-col items-center text-center border border-white/10${
+        offline ? ' opacity-60' : ''
       }`}
     >
-      <span className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent ${status.glow} to-transparent`} />
+      {/* Riga in alto e luce soffusa del colore dello stato */}
+      <span
+        className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent to-transparent ${
+          offline ? 'via-white/10' : 'via-[rgb(var(--st)/0.85)]'
+        }`}
+      />
+      {!offline && (
+        <span className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-44 bg-[radial-gradient(60%_100%_at_50%_0%,rgb(var(--st)/0.16),transparent)]" />
+      )}
 
       <Avatar key={member.avatar} member={member} />
       <div className="mt-5 max-w-full font-display font-bold text-lg leading-tight text-white uppercase truncate">
@@ -100,7 +131,12 @@ function MemberCard({ member, role }: { member: RosterMember; role: string }) {
       </div>
 
       <div className="mt-5 h-px w-full bg-white/[0.07]" />
-      <div className={`mt-4 text-xs font-semibold ${status.text}`}>{status.label}</div>
+      <div
+        className={`mt-4 inline-flex items-center gap-2 rounded-full border border-[rgb(var(--st)/0.35)] bg-[rgb(var(--st)/0.12)] py-1.5 pl-2.5 pr-3.5 text-[11px] font-bold uppercase leading-none tracking-[0.12em] ${status.text}`}
+      >
+        <StatusIcon status={member.status} className="h-3 w-3" />
+        {status.label}
+      </div>
 
       {member.activities.map((a) => (
         <ActivityBox key={`${a.verb}-${a.title}`} activity={a} />
@@ -155,23 +191,38 @@ function ActivityIcon({ kind, className }: { kind: Activity['kind']; className: 
   );
 }
 
+function StatusIcon({ status, className }: { status: Status; className: string }) {
+  return (
+    <svg className={`shrink-0 text-[rgb(var(--st))] ${className}`} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <path fillRule="evenodd" d={STATUS[status].icon} />
+    </svg>
+  );
+}
+
 function Avatar({ member }: { member: RosterMember }) {
+  const frame =
+    member.status === 'offline'
+      ? 'border-white/15'
+      : 'border-[rgb(var(--st)/0.7)] shadow-[0_0_22px_rgb(var(--st)/0.28)]';
   const initial = (member.name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
   return (
     <div className="relative shrink-0 w-20 h-20">
-      <div className="absolute inset-0 rounded-2xl bg-graphite border-2 border-white/15 flex items-center justify-center font-display font-bold text-2xl text-silver">
+      <div className={`absolute inset-0 rounded-2xl bg-graphite border-2 ${frame} flex items-center justify-center font-display font-bold text-2xl text-silver`}>
         {initial}
       </div>
       {member.avatar && (
         <SafeImage
           src={member.avatar}
           alt={member.name}
-          className="absolute inset-0 w-20 h-20 rounded-2xl object-cover border-2 border-white/15"
+          className={`absolute inset-0 w-20 h-20 rounded-2xl object-cover border-2 ${frame}`}
         />
       )}
-      <span
-        className={`absolute -bottom-1 -right-1 w-[18px] h-[18px] rounded-full border-[3px] border-charcoal ${STATUS[member.status].dot}`}
-      />
+      <span className="absolute -bottom-2 -right-2 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-charcoal">
+        {member.status === 'online' && (
+          <span className="absolute inset-1 rounded-full bg-[rgb(var(--st)/0.6)] animate-status-pulse" />
+        )}
+        <StatusIcon status={member.status} className="relative h-[18px] w-[18px]" />
+      </span>
     </div>
   );
 }

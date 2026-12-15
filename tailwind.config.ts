@@ -21,6 +21,7 @@ const config: Config = {
       animation: {
         float: 'float 6s ease-in-out infinite',
         'grid-move': 'gridMove 20s linear infinite',
+        'status-pulse': 'statusPulse 2.6s ease-out infinite',
       },
       keyframes: {
         float: {
@@ -30,6 +31,10 @@ const config: Config = {
         gridMove: {
           '0%': { backgroundPosition: '0px 0px' },
           '100%': { backgroundPosition: '60px 60px' },
+        },
+        statusPulse: {
+          '0%': { transform: 'scale(1)', opacity: '0.8' },
+          '70%, 100%': { transform: 'scale(2.2)', opacity: '0' },
         },
       },
     },
