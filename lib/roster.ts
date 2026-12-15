@@ -144,6 +144,7 @@ class Tiers {
   add(role: string, member: RosterMember) {
     let tier = this.list.find((t) => nameKey(t.role) === nameKey(role));
     if (!tier) this.list.push((tier = { role, members: [] }));
-    tier.members.push(member);
+    // Chi e' offline (o invisibile) non mostra ne' chat vocale ne' attivita'
+    tier.members.push(member.status === 'offline' ? { ...member, activities: [] } : member);
   }
 }
