@@ -12,7 +12,7 @@ export async function getRoster(): Promise<Roster> {
 
 /* ---------- Bot acceso: ruoli, persone e attivita' in diretta ---------- */
 
-function fromBot({ roles, members }: BotSnapshot): Roster {
+function fromBot({ roles, members, pistols }: BotSnapshot): Roster {
   const tags = new Map(
     ROLES.flatMap((r) => r.members)
       .map(asObject)
@@ -39,6 +39,7 @@ function fromBot({ roles, members }: BotSnapshot): Roster {
   return {
     connected: true,
     online: tiers.online,
+    pistols: pistols ?? null,
     tiers: tiers.list,
   };
 }
@@ -121,6 +122,7 @@ export async function buildFromConfig(): Promise<Roster> {
   return {
     connected: widget !== null,
     online: tiers.online,
+    pistols: null,
     tiers: tiers.list,
   };
 }

@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { ActivePlayers } from './LiveRoster';
+import { ActivePlayers, Pistols } from './LiveRoster';
 import ghost from './ghost.webp';
 import wordmark from './wordmark.webp';
 
@@ -56,8 +56,8 @@ export default function Hero() {
                 </a>
             </div>
 
-            {/* Centered Quick Stats Bar (2 Cards) */}
-            <div className="mt-14 w-full max-w-xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Centered Quick Stats Bar (3 Cards) */}
+            <div className="mt-14 w-full max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="glass-card rounded-2xl p-5 text-center">
                     <div className="font-display font-bold text-3xl sm:text-4xl text-white">0</div>
                     <div className="mt-1 text-xs uppercase tracking-widest text-silver">Tournaments & Scrims Won</div>
@@ -65,6 +65,10 @@ export default function Hero() {
                 <div className="glass-card rounded-2xl p-5 text-center">
                     <div id="active-players-count" className="font-display font-bold text-3xl sm:text-4xl text-white"><ActivePlayers /></div>
                     <div className="mt-1 text-xs uppercase tracking-widest text-silver">Active Players</div>
+                </div>
+                <div className="glass-card rounded-2xl p-5 text-center">
+                    <div id="pistols-count" className="font-display font-bold text-3xl sm:text-4xl text-white"><Pistols /></div>
+                    <div className="mt-1 text-xs uppercase tracking-widest text-silver">Pistols</div>
                 </div>
             </div>
         </div>

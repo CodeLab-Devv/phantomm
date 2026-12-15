@@ -9,10 +9,12 @@ export interface Activity {
   image: string | null;
 }
 
-/** Quello che il bot consegna al sito: deve restare uguale a src/types.ts del bot. */
+/** Quello che il bot consegna al sito (dist/snapshot.js e dist/pistols.js del bot). */
 export interface BotSnapshot {
   roles: { id: string; name: string }[];
   members: BotMember[];
+  /** Somma dei +/- scritti nella stanza esiti; null se il bot non puo' leggerla. */
+  pistols?: number | null;
 }
 
 export interface BotMember {
@@ -51,5 +53,7 @@ export interface Roster {
   /** false se Discord non ha risposto: in quel caso gli stati non sono attendibili. */
   connected: boolean;
   online: number;
+  /** null finche' il conto non si conosce. */
+  pistols: number | null;
   tiers: RosterTier[];
 }

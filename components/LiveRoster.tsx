@@ -26,8 +26,12 @@ export function LiveRosterProvider({ initial, children }: { initial: Roster; chi
         const res = await fetch('/api/roster', { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const next = (await res.json()) as Roster;
-        // Se Discord non risponde restano gli ultimi dati buoni
-        if (active) setRoster((last) => (next.connected ? next : { ...last, connected: false }));
+        // Se Discord o il bot non rispondono restano gli ultimi dati buoni
+        if (active) {
+          setRoster((last) =>
+            next.connected ? { ...next, pistols: next.pistols ?? last.pistols } : { ...last, connected: false },
+          );
+        }
       } catch {
         if (active) setRoster((last) => ({ ...last, connected: false }));
       }
@@ -49,4 +53,9 @@ export function LiveRosterProvider({ initial, children }: { initial: Roster; chi
 /** Quante persone del roster sono online adesso. */
 export function ActivePlayers() {
   return useLiveRoster().online;
+}
+
+/** Pistole vinte meno quelle perse, dalla stanza esiti di Discord. */
+export function Pistols() {
+  return useLiveRoster().pistols?.toLocaleString('en-US') ?? '—';
 }
