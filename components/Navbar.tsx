@@ -9,9 +9,10 @@ export default function Navbar() {
   return (
     <header className="fixed top-0 left-0 right-0 z-50 glass-panel border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between h-20">
+            {/* Da md in su: due lati uguali, cosi' i link restano al centro esatto */}
+            <div className="flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between h-20">
                 {/* Brand Logo + Mini Ghost SVG */}
-                <a href="#home" className="flex items-center gap-3 group">
+                <a href="#home" className="flex items-center gap-3 group md:justify-self-start">
                     <div className="w-10 h-10 rounded-xl bg-graphite border border-white/15 flex items-center justify-center p-1.5 group-hover:border-white/50 transition-colors">
                         <svg viewBox="0 0 100 100" className="w-full h-full">
                             <defs>
@@ -48,7 +49,7 @@ export default function Navbar() {
                 </nav>
 
                 {/* Discord CTA + Mobile Menu Button */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 md:justify-self-end">
                     <a href="https://discord.gg/QpjPCpvqXv" target="_blank" rel="noopener noreferrer" className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-obsidian font-semibold text-sm hover:bg-platinum transition-all shadow-lg shadow-white/5 active:scale-95">
                         {/* Discord SVG Icon */}
                         <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
@@ -69,9 +70,9 @@ export default function Navbar() {
 
         {/* Mobile Menu */}
         <div id="mobile-menu" className={`${open ? '' : 'hidden '}md:hidden bg-charcoal border-t border-white/10 px-4 pt-3 pb-5 space-y-2`}>
-            <a onClick={close} href="#home" className="block px-4 py-2.5 rounded-xl text-silver hover:text-white hover:bg-graphite transition-colors">Home</a>
-            <a onClick={close} href="#about" className="block px-4 py-2.5 rounded-xl text-silver hover:text-white hover:bg-graphite transition-colors">About</a>
-            <a onClick={close} href="#roster" className="block px-4 py-2.5 rounded-xl text-silver hover:text-white hover:bg-graphite transition-colors">Roster</a>
+            <a onClick={close} href="#home" className="block text-center px-4 py-2.5 rounded-xl text-silver hover:text-white hover:bg-graphite transition-colors">Home</a>
+            <a onClick={close} href="#about" className="block text-center px-4 py-2.5 rounded-xl text-silver hover:text-white hover:bg-graphite transition-colors">About</a>
+            <a onClick={close} href="#roster" className="block text-center px-4 py-2.5 rounded-xl text-silver hover:text-white hover:bg-graphite transition-colors">Roster</a>
             <a onClick={close} href="https://discord.gg/QpjPCpvqXv" target="_blank" rel="noopener noreferrer" className="block text-center w-full mt-2 px-4 py-3 rounded-xl bg-white text-obsidian font-semibold text-sm">
                 Join Discord
             </a>

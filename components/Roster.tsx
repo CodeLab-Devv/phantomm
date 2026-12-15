@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { Activity, Roster as RosterData, RosterMember, RosterTier, Status } from '@/lib/types';
-
-const REFRESH_MS = 3_000;
+import { useState } from 'react';
+import type { Activity, RosterMember, RosterTier, Status } from '@/lib/types';
+import { useLiveRoster } from './LiveRoster';
 
 const STATUS: Record<Status, { label: string; dot: string; text: string; glow: string }> = {
   online: { label: 'Online', dot: 'bg-[#23A55A]', text: 'text-[#23A55A]', glow: 'via-[#23A55A]/70' },
@@ -12,37 +11,8 @@ const STATUS: Record<Status, { label: string; dot: string; text: string; glow: s
   offline: { label: 'Offline', dot: 'bg-[#80848E]', text: 'text-[#80848E]', glow: 'via-white/10' },
 };
 
-export default function Roster({ initial }: { initial: RosterData }) {
-  const [roster, setRoster] = useState(initial);
-  const [connected, setConnected] = useState(initial.connected);
-
-  useEffect(() => {
-    let active = true;
-
-    const sync = async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch('/api/roster', { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const next = (await res.json()) as RosterData;
-        if (!active) return;
-        setConnected(next.connected);
-        // Se Discord non risponde restano gli ultimi dati buoni
-        if (next.connected) setRoster(next);
-      } catch {
-        if (active) setConnected(false);
-      }
-    };
-
-    void sync();
-    const timer = setInterval(sync, REFRESH_MS);
-    document.addEventListener('visibilitychange', sync);
-    return () => {
-      active = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', sync);
-    };
-  }, []);
+export default function Roster() {
+  const { tiers, online, connected } = useLiveRoster();
 
   return (
     <section id="roster" className="py-24 px-4 sm:px-6 lg:px-8 border-t border-white/5">
@@ -60,13 +30,13 @@ export default function Roster({ initial }: { initial: RosterData }) {
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white" />
             </span>
             <span className="text-xs font-mono uppercase tracking-[0.25em] text-silver">
-              {connected ? `LIVE // ${roster.online} ONLINE` : 'DISCORD // OFFLINE'}
+              {connected ? `LIVE // ${online} ONLINE` : 'DISCORD // OFFLINE'}
             </span>
           </div>
         </div>
 
         <div className="mt-12 space-y-12">
-          {roster.tiers.map((tier, i) => (
+          {tiers.map((tier, i) => (
             <Tier key={tier.role} tier={tier} rank={i + 1} />
           ))}
         </div>

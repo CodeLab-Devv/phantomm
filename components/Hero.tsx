@@ -1,3 +1,5 @@
+import { ActivePlayers } from './LiveRoster';
+
 export default function Hero() {
   return (
     <section id="home" className="relative min-h-screen flex flex-col justify-center items-center pt-24 pb-16 px-4 sm:px-6 lg:px-8 bg-tactical-grid animate-grid-move overflow-hidden">
@@ -143,7 +145,7 @@ export default function Hero() {
                     <div className="mt-1 text-xs uppercase tracking-widest text-silver">Tournaments & Scrims Won</div>
                 </div>
                 <div className="glass-card rounded-2xl p-5 text-center">
-                    <div id="active-players-count" className="font-display font-bold text-3xl sm:text-4xl text-white">3</div>
+                    <div id="active-players-count" className="font-display font-bold text-3xl sm:text-4xl text-white"><ActivePlayers /></div>
                     <div className="mt-1 text-xs uppercase tracking-widest text-silver">Active Players</div>
                 </div>
             </div>
