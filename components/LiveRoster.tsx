@@ -49,13 +49,3 @@ export function LiveRosterProvider({ initial, children }: { initial: Roster; chi
 
   return <LiveRoster.Provider value={roster}>{children}</LiveRoster.Provider>;
 }
-
-/** Quante persone del roster sono online adesso. */
-export function ActivePlayers() {
-  return useLiveRoster().online;
-}
-
-/** Pistole vinte meno quelle perse, dalla stanza esiti di Discord. */
-export function Pistols() {
-  return useLiveRoster().pistols?.toLocaleString('en-US') ?? '—';
-}

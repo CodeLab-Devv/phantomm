@@ -1,8 +1,10 @@
 'use client';
 
-import { useId, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Activity, RosterMember, RosterTier, Status } from '@/lib/types';
+import InView from './InView';
 import { useLiveRoster } from './LiveRoster';
+import { turn } from './motion';
 
 /** Ogni stato ha un colore (rgb, usato con trasparenze diverse) e una forma sua, come su Discord. */
 const STATUS: Record<Status, { label: string; rgb: string; text: string; icon: string }> = {
@@ -38,14 +40,14 @@ export default function Roster() {
   return (
     <section id="roster" className="py-24 px-4 sm:px-6 lg:px-8 border-t border-white/5">
       <div className="max-w-7xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <InView className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <span className="text-xs font-bold uppercase tracking-[0.2em] text-silver">{'02 // ACTIVE LINEUP'}</span>
-            <h2 className="mt-2 font-display font-bold text-3xl sm:text-5xl text-white uppercase tracking-tight">
-              Official Roster
+            <span className="m-rise inline-block text-xs font-bold uppercase tracking-[0.2em] text-silver">{'02 // ACTIVE LINEUP'}</span>
+            <h2 className="m-title mt-2 font-display font-bold text-3xl sm:text-5xl text-white uppercase tracking-tight">
+              <span style={turn(1)}>Official Roster</span>
             </h2>
           </div>
-          <div className="flex items-center gap-3">
+          <div style={turn(4)} className="m-rise flex items-center gap-3">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white/60 opacity-75" />
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white" />
@@ -54,7 +56,7 @@ export default function Roster() {
               {connected ? `LIVE // ${online} ONLINE` : 'DISCORD // OFFLINE'}
             </span>
           </div>
-        </div>
+        </InView>
 
         <div className="mt-12 space-y-12">
           {tiers.map((tier, i) => (
@@ -66,12 +68,52 @@ export default function Roster() {
   );
 }
 
+/**
+ * Le schede che cambiano posto (qualcuno entra, esce o apre un gioco) ci scivolano invece di saltare.
+ * Va messo sul contenitore delle schede.
+ */
+function useSlidingChildren<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const places = useRef(new Map<HTMLElement, { x: number; y: number }>());
+
+  const measure = () =>
+    new Map(
+      ([...(ref.current?.children ?? [])] as HTMLElement[]).map((el) => [el, { x: el.offsetLeft, y: el.offsetTop }]),
+    );
+
+  useLayoutEffect(() => {
+    const next = measure();
+    for (const [el, to] of next) {
+      const from = places.current.get(el);
+      if (!from || (from.x === to.x && from.y === to.y)) continue;
+      el.animate(
+        { translate: [`${from.x - to.x}px ${from.y - to.y}px`, '0px 0px'] },
+        { duration: 550, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+    }
+    places.current = next;
+  });
+
+  // Se cambia la larghezza della pagina le schede si spostano subito, senza animazione
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(() => {
+      places.current = measure();
+    });
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return ref;
+}
+
 /** Sezione di un ruolo: il titolo la apre e la chiude. */
 function Tier({ tier, rank }: { tier: RosterTier; rank: number }) {
   const [open, setOpen] = useState(true);
   const panel = useId();
+  const cards = useSlidingChildren<HTMLDivElement>();
   return (
-    <div>
+    <InView>
       <h3>
         <button
           type="button"
@@ -80,11 +122,11 @@ function Tier({ tier, rank }: { tier: RosterTier; rank: number }) {
           aria-controls={panel}
           className="group flex w-full items-center gap-3 sm:gap-4 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-4 focus-visible:ring-offset-obsidian"
         >
-          <span className="text-xs font-mono text-silver/60">R{rank}</span>
+          <span className="text-xs font-mono text-silver/80">R{rank}</span>
           <span className="min-w-0 truncate font-display font-bold text-lg sm:text-2xl text-white uppercase tracking-[0.08em] sm:tracking-[0.12em]">
             {tier.role}
           </span>
-          <span className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent" />
+          <span className="m-rule flex-1 h-px bg-gradient-to-r from-white/20 to-transparent" />
           <span className="text-xs font-mono text-silver">{tier.members.length}</span>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-charcoal text-silver transition-colors group-hover:border-white/40 group-hover:text-white">
             <svg
@@ -108,34 +150,35 @@ function Tier({ tier, rank }: { tier: RosterTier; rank: number }) {
         }`}
       >
         <div className="-mx-4 min-h-0 overflow-hidden">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-4 pt-5 pb-12">
+          <div ref={cards} className="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 px-4 pt-5 pb-12">
             {tier.members.length > 0 ? (
-              tier.members.map((m, i) => <MemberCard key={`${m.name}-${i}`} member={m} role={tier.role} />)
+              tier.members.map((m, i) => <MemberCard key={m.handle} member={m} role={tier.role} place={i} />)
             ) : (
-              <div className="rounded-2xl border border-dashed border-white/10 p-4 text-xs font-mono uppercase tracking-wider text-silver/40">
+              <div style={turn(0, 150)} className="m-rise rounded-2xl border border-dashed border-white/10 p-4 text-xs font-mono uppercase tracking-wider text-silver/40">
                 &mdash; VACANT
               </div>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </InView>
   );
 }
 
-function MemberCard({ member, role }: { member: RosterMember; role: string }) {
+function MemberCard({ member, role, place }: { member: RosterMember; role: string; place: number }) {
   const status = STATUS[member.status];
   const offline = member.status === 'offline';
   return (
     <div
-      style={{ '--st': status.rgb } as CSSProperties}
-      className={`glass-card relative isolate overflow-hidden rounded-2xl p-5 flex flex-col items-center text-center border border-white/10${
+      style={{ '--st': status.rgb, ...turn(Math.min(place, 8), 150) } as CSSProperties}
+      className={`m-rise glass-card relative isolate overflow-hidden rounded-2xl p-5 flex flex-col items-center text-center border border-white/10${
         offline ? ' opacity-60' : ''
       }`}
     >
       {/* Riga in alto e luce soffusa del colore dello stato */}
       <span
-        className={`absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent to-transparent ${
+        key={`line-${member.status}`}
+        className={`m-line absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-transparent to-transparent ${
           offline ? 'via-white/10' : 'via-[rgb(var(--st)/0.85)]'
         }`}
       />
@@ -165,7 +208,8 @@ function MemberCard({ member, role }: { member: RosterMember; role: string }) {
 
       <div className="mt-5 h-px w-full bg-white/[0.07]" />
       <div
-        className={`mt-4 inline-flex items-center gap-2 rounded-full border border-[rgb(var(--st)/0.35)] bg-[rgb(var(--st)/0.12)] py-1.5 pl-2.5 pr-3.5 text-[11px] font-bold uppercase leading-none tracking-[0.12em] ${status.text}`}
+        key={`badge-${member.status}`}
+        className={`m-new mt-4 inline-flex items-center gap-2 rounded-full border border-[rgb(var(--st)/0.35)] bg-[rgb(var(--st)/0.12)] py-1.5 pl-2.5 pr-3.5 text-[11px] font-bold uppercase leading-none tracking-[0.12em] ${status.text}`}
       >
         <StatusIcon status={member.status} className="h-3 w-3" />
         {status.label}
@@ -209,7 +253,7 @@ function VoiceBox({ activity, member }: { activity: Activity; member: RosterMemb
   return (
     <div
       style={{ '--vc': '124 138 255' } as CSSProperties}
-      className="mt-3 w-full overflow-hidden rounded-xl border border-[rgb(var(--vc)/0.3)] bg-black/50 bg-[linear-gradient(115deg,rgb(var(--vc)/0.2),rgb(var(--vc)/0.05)_65%)] text-left"
+      className="m-new mt-3 w-full overflow-hidden rounded-xl border border-[rgb(var(--vc)/0.3)] bg-black/50 bg-[linear-gradient(115deg,rgb(var(--vc)/0.2),rgb(var(--vc)/0.05)_65%)] text-left"
     >
       <div className="flex items-center gap-3 p-2.5">
         <SoundBars still={detail !== null} />
@@ -300,7 +344,7 @@ function LineIcon({ d, className }: { d: string; className: string }) {
 function ActivityBox({ activity }: { activity: Activity }) {
   const color = activity.kind === 'spotify' ? 'text-[#1ED760]' : 'text-platinum';
   return (
-    <div className="mt-3 w-full flex items-center gap-3 rounded-xl border border-white/[0.08] bg-black/50 p-2.5 text-left">
+    <div className="m-new mt-3 w-full flex items-center gap-3 rounded-xl border border-white/[0.08] bg-black/50 p-2.5 text-left">
       <div className="relative shrink-0 w-10 h-10 rounded-md overflow-hidden bg-graphite flex items-center justify-center text-silver">
         <ActivityIcon kind={activity.kind} className="w-5 h-5" />
         {activity.image && <SafeImage key={activity.image} src={activity.image} alt="" className="absolute inset-0 w-full h-full object-cover" />}
