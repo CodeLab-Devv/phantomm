@@ -5,16 +5,19 @@ import type { BotSnapshot } from './types';
 // Se il bot si riavvia il sito tiene per un minuto gli ultimi dati, poi passa alla lista a mano
 const GRACE_MS = 60_000;
 // I visitatori collegati insieme condividono la stessa richiesta
-const SHARE_MS = 2_000;
+const SHARE_MS = 1_000;
 
 let last: { at: number; data: BotSnapshot } | null = null;
-let current: { at: number; result: Promise<BotSnapshot | null> } | null = null;
+let current: { at: number; version: string; result: Promise<BotSnapshot | null> } | null = null;
 let warned = false;
 
-/** Ruoli, persone e attivita' dal bot. null se il bot e' spento. */
-export function fetchBot(): Promise<BotSnapshot | null> {
-  if (!current || Date.now() - current.at > SHARE_MS) {
-    current = { at: Date.now(), result: requestBot() };
+/**
+ * Ruoli, persone e attivita' dal bot. null se il bot e' spento.
+ * version e' quella annunciata dal bot: se e' nuova non si riusa una risposta di prima.
+ */
+export function fetchBot(version = ''): Promise<BotSnapshot | null> {
+  if (!current || current.version !== version || Date.now() - current.at > SHARE_MS) {
+    current = { at: Date.now(), version, result: requestBot() };
   }
   return current.result;
 }
@@ -22,7 +25,7 @@ export function fetchBot(): Promise<BotSnapshot | null> {
 async function requestBot(): Promise<BotSnapshot | null> {
   try {
     const key = botKey(process.env);
-    const res = await fetch(rosterUrl(), {
+    const res = await fetch(botUrl('/roster'), {
       cache: 'no-store',
       headers: key ? { Authorization: `Bearer ${key}` } : {},
       signal: AbortSignal.timeout(2000),
@@ -40,8 +43,11 @@ async function requestBot(): Promise<BotSnapshot | null> {
   return last?.data ?? null;
 }
 
+/** Da qui il bot avvisa il browser quando cambia qualcosa (dist/changes.js del bot). */
+export const changesUrl = () => botUrl('/changes').href;
+
 /** L'indirizzo va bene con o senza https:// */
-function rosterUrl(): URL {
+function botUrl(path: string): URL {
   const base = process.env.BOT_URL?.trim() || BOT_URL;
-  return new URL('/roster', /^https?:\/\//.test(base) ? base : `https://${base}`);
+  return new URL(path, /^https?:\/\//.test(base) ? base : `https://${base}`);
 }

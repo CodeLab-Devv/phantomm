@@ -7,13 +7,14 @@ import { LiveRosterProvider } from '@/components/LiveRoster';
 import Navbar from '@/components/Navbar';
 import Roster from '@/components/Roster';
 import Wall from '@/components/Wall';
+import { changesUrl } from '@/lib/bot';
 import { getRoster } from '@/lib/roster';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Page() {
   return (
-    <LiveRosterProvider initial={await getRoster()}>
+    <LiveRosterProvider initial={await getRoster()} changes={changesUrl()}>
       <Wall />
       <Navbar />
       <Hero />

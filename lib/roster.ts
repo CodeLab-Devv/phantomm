@@ -5,8 +5,8 @@ import { nameKey, roleFromName } from './names';
 import type { Activity, BotSnapshot, MemberConfig, Roster, RosterMember, RosterTier } from './types';
 
 /** Con il bot acceso arriva tutto da Discord; altrimenti lista a mano, widget e Lanyard. */
-export async function getRoster(): Promise<Roster> {
-  const bot = await fetchBot();
+export async function getRoster(version?: string): Promise<Roster> {
+  const bot = await fetchBot(version);
   return bot ? fromBot(bot) : fromConfig();
 }
 
