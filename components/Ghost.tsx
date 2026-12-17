@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 import ghost from './ghost.webp';
 
@@ -25,13 +24,24 @@ const EYES = [
 /** Quanto si spostano al massimo le pupille, nelle stesse coordinate. */
 const REACH = { x: 17, y: 10 };
 
-/** Il fantasmino: galleggia, sbatte gli occhi e segue il mouse con lo sguardo. */
+/** Ogni quanto sbatte gli occhi e, sul telefono, si guarda intorno: in millisecondi. */
+const BLINK_EVERY = 7000;
+const GLANCE_EVERY = 11_000;
+
+/**
+ * Il fantasmino: galleggia, sbatte gli occhi e segue il mouse con lo sguardo. Sul telefono, dove il
+ * mouse non c'e', ogni tanto si guarda intorno da solo. Occhi e sguardo si muovono solo per
+ * l'attimo che serve: un'animazione sempre accesa terrebbe sveglio il computer per niente.
+ */
 export default function Ghost() {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = root.current;
     if (!el) return;
+    const looks = el.querySelectorAll<SVGElement>('.ghost-look');
+    const pupils = el.querySelectorAll('.ghost-pupil');
+    const gone = () => window.scrollY > window.innerHeight;
     const now = { x: 0, y: 0 };
     const goal = { x: 0, y: 0 };
     let frame = 0;
@@ -40,8 +50,7 @@ export default function Ghost() {
     const step = () => {
       now.x += (goal.x - now.x) * 0.12;
       now.y += (goal.y - now.y) * 0.12;
-      el.style.setProperty('--look-x', `${now.x.toFixed(2)}px`);
-      el.style.setProperty('--look-y', `${now.y.toFixed(2)}px`);
+      for (const look of looks) look.style.transform = `translate(${now.x.toFixed(2)}px, ${now.y.toFixed(2)}px)`;
       const left = Math.abs(goal.x - now.x) + Math.abs(goal.y - now.y);
       frame = left > 0.05 ? requestAnimationFrame(step) : 0;
     };
@@ -51,9 +60,9 @@ export default function Ghost() {
       frame ||= requestAnimationFrame(step);
     };
     const follow = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
+      // Quando il fantasmino non si vede piu' non c'e' niente da fare
+      if (e.pointerType !== 'mouse' || gone()) return;
       const box = el.getBoundingClientRect();
-      if (box.bottom < 0) return;
       const dx = e.clientX - (box.left + box.width * 0.49);
       const dy = e.clientY - (box.top + box.height * 0.35);
       const reach = Math.max(Math.hypot(dx, dy), box.width * 0.6);
@@ -61,10 +70,28 @@ export default function Ghost() {
     };
     const rest = () => lookAt(0, 0);
 
+    const blink = () => {
+      if (gone()) return;
+      const closed = 'scaleY(0.06)';
+      for (const pupil of pupils) {
+        pupil.animate({ transform: ['scaleY(1)', closed, closed, 'scaleY(1)'], offset: [0, 0.43, 0.57, 1] }, 245);
+      }
+    };
+    let later: ReturnType<typeof setTimeout>[] = [];
+    const glance = () => {
+      if (gone()) return;
+      lookAt(-0.9, 0.4);
+      later = [setTimeout(() => lookAt(0.82, 0.5), 2000), setTimeout(rest, 4000)];
+    };
+    const timers = [setInterval(blink, BLINK_EVERY)];
+    if (window.matchMedia('(hover: none)').matches) timers.push(setInterval(glance, GLANCE_EVERY));
+
     window.addEventListener('pointermove', follow, { passive: true });
     document.documentElement.addEventListener('pointerleave', rest);
     return () => {
       cancelAnimationFrame(frame);
+      timers.forEach(clearInterval);
+      later.forEach(clearTimeout);
       window.removeEventListener('pointermove', follow);
       document.documentElement.removeEventListener('pointerleave', rest);
     };
@@ -72,7 +99,7 @@ export default function Ghost() {
 
   return (
     <div ref={root} className="pointer-events-none relative animate-float">
-      <Image src={ghost} alt="" priority unoptimized draggable={false} className="ghost-body h-auto w-full" />
+      <img src={ghost.src} width={ghost.width} height={ghost.height} alt="" fetchPriority="high" draggable={false} className="ghost-body w-full" />
       <svg viewBox="0 0 1040 760" className="absolute inset-0 h-full w-full" aria-hidden="true">
         {EYES.map(({ id, shape, x, y }) => (
           <g key={id} clipPath={`url(#${id})`}>

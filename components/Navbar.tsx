@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import spiritMini from './spirit-mini.webp';
 
@@ -10,26 +9,28 @@ const SECTIONS = [
   { id: 'roster', label: 'Roster' },
 ];
 
-/** Sezione che si sta guardando: l'ultima iniziata sopra la parte alta dello schermo. */
+/** Sezione che si sta guardando: l'ultima iniziata sopra la riga al 40% dello schermo. */
 function useCurrentSection() {
   const [current, setCurrent] = useState('home');
 
   useEffect(() => {
-    const update = () => {
-      const line = window.innerHeight * 0.4;
-      const started = SECTIONS.filter(({ id }) => {
-        const top = document.getElementById(id)?.getBoundingClientRect().top;
-        return top !== undefined && top <= line;
-      });
-      setCurrent(started.at(-1)?.id ?? 'home');
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
+    const started = new Set<string>();
+    // Dalla riga in su conta tutto, anche quello gia' passato: avvisa il browser, senza misurare a ogni scatto
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (isIntersecting) started.add(target.id);
+          else started.delete(target.id);
+        }
+        setCurrent(SECTIONS.findLast(({ id }) => started.has(id))?.id ?? 'home');
+      },
+      { rootMargin: '1000000px 0px -60% 0px' },
+    );
+    for (const { id } of SECTIONS) {
+      const section = document.getElementById(id);
+      if (section) observer.observe(section);
+    }
+    return () => observer.disconnect();
   }, []);
 
   return current;
@@ -48,7 +49,7 @@ export default function Navbar() {
                 {/* Brand Logo + Mini Ghost */}
                 <a href="#home" className="flex items-center gap-3 group md:justify-self-start">
                     <div className="w-10 h-10 rounded-xl bg-graphite border border-white/15 flex items-center justify-center p-1.5 group-hover:border-white/50 transition-colors">
-                        <Image src={spiritMini} alt="" unoptimized className="w-full h-auto" />
+                        <img src={spiritMini.src} width={spiritMini.width} height={spiritMini.height} alt="" className="w-full" />
                     </div>
                     <span className="font-display font-bold text-2xl tracking-wider text-white">PHANTOMM</span>
                 </a>
@@ -62,7 +63,7 @@ export default function Navbar() {
 
                 {/* Discord CTA + Mobile Menu Button */}
                 <div className="flex items-center gap-3 md:justify-self-end">
-                    <a href="https://discord.gg/QpjPCpvqXv" target="_blank" rel="noopener noreferrer" className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-obsidian font-semibold text-sm hover:bg-platinum transition-all shadow-lg shadow-white/5 active:scale-95">
+                    <a href="https://discord.gg/QpjPCpvqXv" target="_blank" rel="noopener noreferrer" className="hidden sm:inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-obsidian font-semibold text-sm hover:bg-platinum transition shadow-lg shadow-white/5 active:scale-95">
                         {/* Discord SVG Icon */}
                         <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                             <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>

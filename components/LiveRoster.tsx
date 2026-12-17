@@ -19,25 +19,33 @@ export function LiveRosterProvider({ initial, children }: { initial: Roster; chi
 
   useEffect(() => {
     let active = true;
+    let busy = false;
+    /** Ultima risposta, parola per parola: se e' la stessa la pagina non si ridisegna. */
+    let seen = JSON.stringify(initial);
 
     const sync = async () => {
-      if (document.hidden) return;
+      if (document.hidden || busy) return;
+      busy = true;
       try {
         const res = await fetch('/api/roster', { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const next = (await res.json()) as Roster;
+        const text = await res.text();
+        if (!active || text === seen) return;
+        seen = text;
+        const next = JSON.parse(text) as Roster;
         // Se Discord o il bot non rispondono restano gli ultimi dati buoni
-        if (active) {
-          setRoster((last) =>
-            next.connected ? { ...next, pistols: next.pistols ?? last.pistols } : { ...last, connected: false },
-          );
-        }
+        setRoster((last) =>
+          next.connected ? { ...next, pistols: next.pistols ?? last.pistols } : { ...last, connected: false },
+        );
       } catch {
-        if (active) setRoster((last) => ({ ...last, connected: false }));
+        if (!active) return;
+        seen = '';
+        setRoster((last) => (last.connected ? { ...last, connected: false } : last));
+      } finally {
+        busy = false;
       }
     };
 
-    void sync();
     const timer = setInterval(sync, REFRESH_MS);
     document.addEventListener('visibilitychange', sync);
     return () => {
@@ -45,7 +53,7 @@ export function LiveRosterProvider({ initial, children }: { initial: Roster; chi
       clearInterval(timer);
       document.removeEventListener('visibilitychange', sync);
     };
-  }, []);
+  }, [initial]);
 
   return <LiveRoster.Provider value={roster}>{children}</LiveRoster.Provider>;
 }

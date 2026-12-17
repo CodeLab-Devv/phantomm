@@ -17,6 +17,11 @@ const GAP = 5;
  */
 const SHADE = 4;
 const SOFT = 9;
+const THREADS = STRANDS - SOFT;
+/** Distanza tra un alone e il successivo: con le file fitte ne basta uno ogni tanto, un po' piu' forte. */
+const PUFF_GAP = 12;
+/** La tela segue il fumo ed e' grande quanto lui, a passi di tanti pixel. */
+const TILE = 128;
 
 /**
  * Aria che gira: onde incrociate di grandezza diversa (in pixel) e forza diversa (pixel al
@@ -32,16 +37,23 @@ const AIR = [
   return { kx: Math.cos(angle) * k, ky: Math.sin(angle) * k, vx: -Math.sin(angle) * force, vy: Math.cos(angle) * force, speed };
 });
 
+/** Sotto questa intensita' sullo schermo non cambia niente: non si disegna. */
+const FAINT = 0.003;
+/** Nomi dei driver che disegnano con il processore, quando l'accelerazione grafica e' spenta. */
+const SOFTWARE = /basic render|swiftshader|llvmpipe|software/i;
+
 /** Con "dots" a zero si disegnano linee sfumate ai lati, altrimenti aloni (dots = pixel veri per pixel). */
 const VERTEX = `
 attribute vec4 a;
+uniform vec2 origin;
 uniform vec2 size;
 uniform mediump float dots;
 varying vec2 v;
 void main() {
   v = a.zw;
   gl_PointSize = 2.0 * a.z * dots;
-  gl_Position = vec4(a.x / size.x * 2.0 - 1.0, 1.0 - a.y / size.y * 2.0, 0.0, 1.0);
+  vec2 p = (a.xy - origin) / size * 2.0 - 1.0;
+  gl_Position = vec4(p.x, -p.y, 0.0, 1.0);
 }`;
 
 const FRAGMENT = `
@@ -64,12 +76,30 @@ interface Point {
 interface Row {
   /** Per ogni filo: x, y e velocita'. */
   data: Float32Array;
+  /** Per ogni filo quanto si vede: si decide alla nascita e poi svanisce (sotto zero e' ombra). */
+  ink: Float32Array;
   born: number;
   travel: number;
-  /** Quanto fumo c'e' in questo punto: andando veloci si stende e si assottiglia. */
-  thickness: number;
+  /** Numero della fila, e ogni quante file ogni filo mette un alone. */
+  n: number;
+  every: number;
   /** Prima fila dopo una pausa: non si collega a quella prima. */
   start: boolean;
+}
+
+/** Quello che c'e' da disegnare: x, y, lato o raggio, intensita'. Con quanti numeri sono pieni. */
+interface Smoke {
+  shade: Float32Array;
+  glow: Float32Array;
+  threads: Float32Array;
+  shadeSize: number;
+  glowSize: number;
+  rows: number;
+  /** Rettangolo che contiene tutto il fumo. */
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 /**
@@ -83,8 +113,19 @@ export default function GhostTrail() {
     const canvas = ref.current;
     if (!canvas) return;
 
-    const mesh = new Float32Array(ROWS * STRANDS * 8);
-    let paint: ((rows: number, detail: number) => void) | null | undefined;
+    const smoke: Smoke = {
+      shade: new Float32Array(ROWS * SHADE * 4),
+      glow: new Float32Array(ROWS * (SOFT - SHADE) * 4),
+      threads: new Float32Array(ROWS * THREADS * 8),
+      shadeSize: 0,
+      glowSize: 0,
+      rows: 0,
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: 0,
+    };
+    let paint: ((smoke: Smoke, detail: number) => void) | null | undefined;
     /** Nitidezza: se il computer fatica si dimezza, invece di far andare a scatti la pagina. */
     let detail = 1;
     let slow = 0;
@@ -93,6 +134,7 @@ export default function GhostTrail() {
     /** Direzione con cui il cursore e' arrivato all'ultimo punto. */
     let heading = { x: 0, y: 0 };
     let travel = 0;
+    let count = 0;
     let pending = 0;
     /** La prossima fila comincia una scia nuova: dopo una pausa, o rientrando nella pagina. */
     let cut = true;
@@ -110,8 +152,8 @@ export default function GhostTrail() {
       before = now;
       while (rows[0] && now - rows[0].born >= LIFE) rows.shift();
       for (const row of rows) drift(row, now, dt);
-      weave(rows, mesh, now, travel);
-      paint?.(rows.length, detail);
+      weave(rows, smoke, now, travel);
+      paint?.(smoke, detail);
       frame = rows.length > 0 ? requestAnimationFrame(draw) : 0;
     };
 
@@ -151,6 +193,8 @@ export default function GhostTrail() {
             speed,
             born: since + (to.time - since) * t,
             travel: travel + at,
+            n: count++,
+            every: Math.max(1, Math.round(PUFF_GAP / gap)),
             start: cut,
           }),
         );
@@ -165,7 +209,7 @@ export default function GhostTrail() {
 
     const move = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
-      if (paint === undefined) paint = makePainter(canvas, mesh);
+      if (paint === undefined) paint = makePainter(canvas);
       if (!paint) return;
       const steps = e.getCoalescedEvents?.() ?? [];
       for (const { clientX, clientY, timeStamp } of steps.length > 0 ? steps : [e]) {
@@ -203,7 +247,7 @@ export default function GhostTrail() {
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[60] h-full w-full" />;
+  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none invisible fixed left-0 top-0 z-[60]" />;
 }
 
 /** Posto di un filo nel velo, da -1 (un bordo) a 1 (l'altro). */
@@ -213,7 +257,7 @@ const PLACE = Array.from({ length: STRANDS }, (_, s) => {
   return ((s - SOFT) / (STRANDS - SOFT - 1)) * 2 - 1;
 });
 
-interface Birth extends Pick<Row, 'born' | 'travel' | 'start'> {
+interface Birth extends Pick<Row, 'born' | 'travel' | 'n' | 'every' | 'start'> {
   x: number;
   y: number;
   dirX: number;
@@ -223,8 +267,11 @@ interface Birth extends Pick<Row, 'born' | 'travel' | 'start'> {
 }
 
 /** Una fila nuova: i fili nascono stretti e si portano dietro un po' della corsa del cursore. */
-function makeRow({ x, y, dirX, dirY, speed, born, travel, start }: Birth): Row {
+function makeRow({ x, y, dirX, dirY, speed, born, travel, n, every, start }: Birth): Row {
   const data = new Float32Array(STRANDS * 4);
+  const ink = new Float32Array(STRANDS);
+  // Andando veloci il fumo si stende e si assottiglia
+  const thickness = 1 / (1 + speed * 0.16);
   const push = Math.min(1, speed / 1.4);
   // Dietro a qualcosa che corre l'aria ondeggia a destra e a sinistra
   const sway = Math.sin(travel * 0.021) * 34 + Math.sin(travel * 0.0087 + 1.7) * 34;
@@ -236,8 +283,12 @@ function makeRow({ x, y, dirX, dirY, speed, born, travel, start }: Birth): Row {
     data[s * 4 + 1] = y + dirX * p * 2.6;
     data[s * 4 + 2] = dirX * along - dirY * across;
     data[s * 4 + 3] = dirY * along + dirX * across;
+    // Il fumo non e' mai uguale: lungo la scia certi fili si infittiscono e altri spariscono
+    const grain = 0.55 + 0.45 * Math.sin(travel * 0.019 + s * 2.4) * Math.sin(travel * 0.0071 - s * 1.3);
+    const kind = s < SHADE ? -0.16 * every : s < SOFT ? 0.07 * every : 0.46 * grain;
+    ink[s] = thickness * (1 - 0.5 * p * p) * kind;
   }
-  return { data, born, travel, start, thickness: 1 / (1 + speed * 0.16) };
+  return { data, ink, born, travel, n, every, start };
 }
 
 /** Sposta una fila: la spinta iniziale si smorza, poi la porta l'aria, e il fumo sale. */
@@ -264,62 +315,81 @@ function drift({ data, born }: Row, now: number, dt: number) {
   }
 }
 
-/**
- * Prepara cosa disegnare: per ogni punto due vertici con x, y, lato e intensita' (sotto zero e'
- * ombra). Gli aloni usano solo il primo, con il raggio al posto del lato.
- */
-function weave(rows: Row[], mesh: Float32Array, now: number, travel: number) {
+/** Prepara cosa disegnare: gli aloni (un punto col suo raggio) e i fili (due vertici, uno per lato). */
+function weave(rows: Row[], smoke: Smoke, now: number, travel: number) {
+  const { shade, glow, threads } = smoke;
+  let shadeSize = 0;
+  let glowSize = 0;
   let o = 0;
-  rows.forEach((row, r) => {
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r]!;
     const next = rows[r + 1];
-    const a = row.start ? row : (rows[r - 1] ?? row);
-    const b = next && !next.start ? next : row;
+    const a = (row.start ? row : (rows[r - 1] ?? row)).data;
+    const b = (next && !next.start ? next : row).data;
+    const { data, ink } = row;
     const age = Math.min(1, Math.max(0, (now - row.born) / LIFE));
     // Invisibile sul cursore e alle due estremita', cosi' non si vede dove comincia
     const open = row.start || next?.start ? 0 : Math.min(1, (travel - row.travel) / 16 + age * 5);
-    const left = (1 - age) ** 1.4 * open * row.thickness;
+    const fade = (1 - age) ** 1.4 * open;
+    const radius = 9 + 30 * age;
+    const half = 1.2 + 5 * age;
+    const thin = fade / (0.75 + 1.7 * age);
+    // Invecchiando gli aloni si allargano e ne basta la meta': uno si' e uno no svaniscono piano,
+    // e gli altri prendono il loro posto
+    const merge = Math.min(1, Math.max(0, (age - 0.18) / 0.22));
     for (let s = 0; s < STRANDS; s++) {
       const i = s * 4;
-      const p = PLACE[s]!;
-      const tx = b.data[i]! - a.data[i]!;
-      const ty = b.data[i + 1]! - a.data[i + 1]!;
+      const x = data[i]!;
+      const y = data[i + 1]!;
+      if (x - radius < left) left = x - radius;
+      if (x + radius > right) right = x + radius;
+      if (y - radius < top) top = y - radius;
+      if (y + radius > bottom) bottom = y + radius;
+      if (s < SOFT && (fade === 0 || (row.n + s) % row.every !== 0)) continue;
+      const tx = b[i]! - a[i]!;
+      const ty = b[i + 1]! - a[i + 1]!;
       const size = Math.sqrt(tx * tx + ty * ty) || 1;
-      const there = left * (1 - 0.5 * p * p);
       if (s < SOFT) {
         // Aloni in fila: piu' sono fitti piu' ognuno e' tenue, cosi' non si contano
-        const radius = 9 + 30 * age;
-        const alpha = there * Math.min(1, size / radius) * (s < SHADE ? -0.16 : 0.07);
-        mesh[o] = row.data[i]!;
-        mesh[o + 1] = row.data[i + 1]!;
-        mesh[o + 2] = radius;
-        mesh[o + 3] = alpha;
-        o += 8;
+        const odd = ((row.n + s) / row.every) % 2 === 1;
+        const alpha = fade * ink[s]! * Math.min(1, size / radius) * (odd ? 1 - merge : 1 + merge);
+        if (Math.abs(alpha) < FAINT) continue;
+        const into = s < SHADE ? shade : glow;
+        const at = s < SHADE ? shadeSize : glowSize;
+        into[at] = x;
+        into[at + 1] = y;
+        into[at + 2] = radius;
+        into[at + 3] = alpha;
+        if (s < SHADE) shadeSize += 4;
+        else glowSize += 4;
         continue;
       }
-      // Il fumo non e' mai uguale: lungo la scia certi fili si infittiscono e altri spariscono
-      const grain = 0.55 + 0.45 * Math.sin(row.travel * 0.019 + s * 2.4) * Math.sin(row.travel * 0.0071 - s * 1.3);
-      const alpha = (there * 0.46 * grain) / (0.75 + 1.7 * age);
-      const half = 1.2 + 5 * age;
+      const alpha = thin * ink[s]!;
       const nx = (-ty / size) * half;
       const ny = (tx / size) * half;
-      mesh[o++] = row.data[i]! + nx;
-      mesh[o++] = row.data[i + 1]! + ny;
-      mesh[o++] = 1;
-      mesh[o++] = alpha;
-      mesh[o++] = row.data[i]! - nx;
-      mesh[o++] = row.data[i + 1]! - ny;
-      mesh[o++] = -1;
-      mesh[o++] = alpha;
+      threads[o++] = x + nx;
+      threads[o++] = y + ny;
+      threads[o++] = 1;
+      threads[o++] = alpha;
+      threads[o++] = x - nx;
+      threads[o++] = y - ny;
+      threads[o++] = -1;
+      threads[o++] = alpha;
     }
-  });
+  }
+  Object.assign(smoke, { shadeSize, glowSize, rows: rows.length, left, top, right, bottom });
 }
 
 /**
  * Prepara il disegno. Va bene anche con l'accelerazione grafica del browser spenta: allora disegna
  * il processore. Null solo se il browser non conosce proprio WebGL.
  */
-function makePainter(canvas: HTMLCanvasElement, mesh: Float32Array) {
-  const gl = canvas.getContext('webgl', { antialias: false, depth: false });
+function makePainter(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl', { antialias: false, depth: false, powerPreference: 'low-power' });
   const program = gl?.createProgram();
   if (!gl || !program) return null;
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
@@ -333,48 +403,73 @@ function makePainter(canvas: HTMLCanvasElement, mesh: Float32Array) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
 
-  // Prima tutta l'ombra, poi gli aloni, poi i fili: due triangoli tra un punto e il successivo
-  const order: number[] = [];
-  const layer = (from: number, to: number, lines: boolean) => {
-    const first = order.length * Uint16Array.BYTES_PER_ELEMENT;
-    for (let r = 0; r < (lines ? ROWS - 1 : ROWS); r++) {
-      for (let s = from; s < to; s++) {
-        const a = (r * STRANDS + s) * 2;
-        const b = a + STRANDS * 2;
-        order.push(...(lines ? [a, a + 1, b, b, a + 1, b + 1] : [a]));
-      }
+  // I fili: due triangoli tra un punto e il successivo
+  const order = new Uint16Array((ROWS - 1) * THREADS * 6);
+  let o = 0;
+  for (let r = 0; r < ROWS - 1; r++) {
+    for (let s = 0; s < THREADS; s++) {
+      const a = (r * THREADS + s) * 2;
+      const b = a + THREADS * 2;
+      for (const vertex of [a, a + 1, b, b, a + 1, b + 1]) order[o++] = vertex;
     }
-    return { first, lines, perRow: (to - from) * (lines ? 6 : 1) };
-  };
-  const layers = [layer(0, SHADE, false), layer(SHADE, SOFT, false), layer(SOFT, STRANDS, true)];
+  }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(order), gl.STATIC_DRAW);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, order, gl.STATIC_DRAW);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, mesh.byteLength, gl.DYNAMIC_DRAW);
   const slot = gl.getAttribLocation(program, 'a');
   gl.enableVertexAttribArray(slot);
   gl.vertexAttribPointer(slot, 4, gl.FLOAT, false, 0, 0);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const origin = gl.getUniformLocation(program, 'origin');
   const size = gl.getUniformLocation(program, 'size');
   const dots = gl.getUniformLocation(program, 'dots');
 
-  return (rows: number, detail: number) => {
-    const ratio = Math.min(window.devicePixelRatio, 2) * detail;
-    const width = Math.round(canvas.clientWidth * ratio);
-    const height = Math.round(canvas.clientHeight * ratio);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-      gl.viewport(0, 0, width, height);
+  // Se disegna il processore gli si chiede meno nitidezza: e' fumo, non si nota
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const sharpness = info && SOFTWARE.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) ? 0.7 : 1;
+
+  /** Misure della tela in pixel della pagina. */
+  let width = 0;
+  let height = 0;
+
+  return (smoke: Smoke, detail: number) => {
+    const left = Math.max(0, Math.floor(smoke.left));
+    const top = Math.max(0, Math.floor(smoke.top));
+    const wide = Math.min(window.innerWidth, Math.ceil(smoke.right)) - left;
+    const high = Math.min(window.innerHeight, Math.ceil(smoke.bottom)) - top;
+    if (smoke.rows < 2 || wide <= 0 || high <= 0) {
+      canvas.style.visibility = 'hidden';
+      return;
     }
+
+    // La tela cresce col fumo, e si rimpicciolisce solo quando e' diventata davvero troppo grande
+    const w = Math.ceil(wide / TILE) * TILE;
+    const h = Math.ceil(high / TILE) * TILE;
+    if (w * h < width * height * 0.35) width = height = 0;
+    width = Math.max(width, w);
+    height = Math.max(height, h);
+    const ratio = Math.min(window.devicePixelRatio, 1.5) * sharpness * detail;
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    canvas.style.transform = `translate(${left}px, ${top}px)`;
+    canvas.style.visibility = 'visible';
+
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (rows < 2) return;
-    gl.uniform2f(size, canvas.clientWidth, canvas.clientHeight);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.subarray(0, rows * STRANDS * 8));
-    for (const { first, lines, perRow } of layers) {
-      gl.uniform1f(dots, lines ? 0 : ratio);
-      gl.drawElements(lines ? gl.TRIANGLES : gl.POINTS, (lines ? rows - 1 : rows) * perRow, gl.UNSIGNED_SHORT, first);
+    gl.uniform2f(origin, left, top);
+    gl.uniform2f(size, width, height);
+    gl.uniform1f(dots, ratio);
+    for (const [points, used] of [[smoke.shade, smoke.shadeSize], [smoke.glow, smoke.glowSize]] as const) {
+      gl.bufferData(gl.ARRAY_BUFFER, points.subarray(0, used), gl.STREAM_DRAW);
+      gl.drawArrays(gl.POINTS, 0, used / 4);
     }
+    gl.uniform1f(dots, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, smoke.threads.subarray(0, smoke.rows * THREADS * 8), gl.STREAM_DRAW);
+    gl.drawElements(gl.TRIANGLES, (smoke.rows - 1) * THREADS * 6, gl.UNSIGNED_SHORT, 0);
   };
 }

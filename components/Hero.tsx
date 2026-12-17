@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Ghost from './Ghost';
 import { turn } from './motion';
 import { ActivePlayers, Pistols } from './Stats';
@@ -25,7 +24,7 @@ export default function Hero() {
                 <div className="relative w-full max-w-[21rem] sm:max-w-[28rem] md:max-w-[35rem]">
                     <Ghost />
                     <h1 className="pointer-events-none absolute inset-0 z-10">
-                        <Image src={wordmark} alt="PHANTOMM" priority unoptimized draggable={false} className="h-auto w-full drop-shadow-[0_10px_12px_rgba(0,0,0,0.75)]" />
+                        <img src={wordmark.src} width={wordmark.width} height={wordmark.height} alt="PHANTOMM" fetchPriority="high" draggable={false} className="w-full drop-shadow-[0_10px_12px_rgba(0,0,0,0.75)]" />
                     </h1>
                 </div>
             </div>
@@ -38,10 +37,10 @@ export default function Hero() {
 
             {/* Hero Action Buttons */}
             <div style={turn(1, 750)} className="m-rise mt-8 flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto">
-                <a href="#roster" className="w-full sm:w-auto px-8 py-4 rounded-xl bg-white text-obsidian font-bold text-sm tracking-wide uppercase hover:bg-platinum transition-all shadow-xl shadow-white/10 active:scale-95">
+                <a href="#roster" className="w-full sm:w-auto px-8 py-4 rounded-xl bg-white text-obsidian font-bold text-sm tracking-wide uppercase hover:bg-platinum transition shadow-xl shadow-white/10 active:scale-95">
                     View Roster
                 </a>
-                <a href="https://discord.gg/QpjPCpvqXv" target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto px-8 py-4 rounded-xl bg-charcoal text-white border border-white/20 font-bold text-sm tracking-wide uppercase hover:bg-graphite hover:border-white/50 transition-all active:scale-95">
+                <a href="https://discord.gg/QpjPCpvqXv" target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto px-8 py-4 rounded-xl bg-charcoal text-white border border-white/20 font-bold text-sm tracking-wide uppercase hover:bg-graphite hover:border-white/50 transition active:scale-95">
                     Join Discord
                 </a>
             </div>

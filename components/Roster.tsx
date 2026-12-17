@@ -347,7 +347,7 @@ function ActivityBox({ activity }: { activity: Activity }) {
     <div className="m-new mt-3 w-full flex items-center gap-3 rounded-xl border border-white/[0.08] bg-black/50 p-2.5 text-left">
       <div className="relative shrink-0 w-10 h-10 rounded-md overflow-hidden bg-graphite flex items-center justify-center text-silver">
         <ActivityIcon kind={activity.kind} className="w-5 h-5" />
-        {activity.image && <SafeImage key={activity.image} src={activity.image} alt="" className="absolute inset-0 w-full h-full object-cover" />}
+        {activity.image && <SafeImage key={activity.image} src={thumbnail(activity.image)} alt="" className="absolute inset-0 w-full h-full object-cover" />}
       </div>
       <div className="min-w-0">
         <div className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide ${color}`}>
@@ -365,6 +365,13 @@ function ActivityBox({ activity }: { activity: Activity }) {
       </div>
     </div>
   );
+}
+
+/** Le copertine arrivano grandi, ma si vedono in 40 pixel: dove si puo' si chiede quella piccola. */
+function thumbnail(url: string): string {
+  if (url.startsWith('https://i.scdn.co/')) return url.replace('ab67616d0000b273', 'ab67616d00001e02');
+  if (url.startsWith('https://media.discordapp.net/')) return `${url}${url.includes('?') ? '&' : '?'}width=96&height=96`;
+  return url;
 }
 
 function ActivityIcon({ kind, className }: { kind: Activity['kind']; className: string }) {
@@ -436,6 +443,8 @@ function SafeImage({ src, alt, className }: { src: string; alt: string; classNam
       }}
       src={src}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       className={className}
       onError={() => setBroken(true)}
     />

@@ -7,14 +7,6 @@ body {
     overflow-x: hidden;
 }
 
-/* Metallic chrome text effect for the PHANTOMM title */
-.metallic-text {
-    background: linear-gradient(180deg, #FFFFFF 0%, #E4E4E7 45%, #71717A 52%, #D4D4D8 85%, #FFFFFF 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.95));
-}
-
 /* Dark glass effect for Navbar and Cards */
 .glass-panel {
     background: rgba(18, 18, 21, 0.78);
@@ -26,7 +18,8 @@ body {
 .glass-card {
     background: linear-gradient(145deg, rgba(24, 24, 28, 0.9) 0%, rgba(12, 12, 14, 0.95) 100%);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-property: transform, border-color, box-shadow, opacity;
 }
 
 .glass-card:hover {
@@ -46,11 +39,12 @@ body {
 [data-view] .m-rise { animation: m-rise 0.7s var(--ease) backwards; }
 [data-view] .m-title > span { animation: m-title 0.9s var(--ease) backwards; }
 [data-view] .m-rule { animation: m-rule 1.1s var(--ease) backwards; transform-origin: left; }
-[data-view] .m-draw { animation: m-draw 1.5s cubic-bezier(0.65, 0, 0.35, 1) backwards; }
-[data-view] :is(.m-rise, .m-title > span, .m-rule, .m-draw) {
+[data-view] :is(.m-rise, .m-title > span, .m-rule) {
     animation-delay: calc(var(--i, 0) * 70ms + var(--wait, 0ms));
 }
-[data-view='wait'] :is(.m-rise, .m-title > span, .m-rule, .m-draw) { animation-play-state: paused; }
+[data-view='wait'] :is(.m-rise, .m-title > span, .m-rule) { animation-play-state: paused; }
+/* Fuori dallo schermo si ferma anche quello che gira sempre */
+[data-away] :is(.animate-voice-bar, .animate-status-pulse, .animate-ping) { animation-play-state: paused; }
 .m-title { overflow: hidden; }
 .m-title > span { display: block; }
 
@@ -62,11 +56,6 @@ body {
 @keyframes m-rise { from { opacity: 0; translate: 0 14px; } }
 @keyframes m-title { from { translate: 0 105%; } }
 @keyframes m-rule { from { scale: 0 1; } }
-@keyframes m-draw {
-    from { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
-    12% { opacity: 1; }
-    to { stroke-dasharray: 1; stroke-dashoffset: 0; }
-}
 @keyframes m-change {
     from { opacity: 0; translate: 0 calc(-50% + 10px); }
     12%, 75% { opacity: 1; translate: 0 -50%; }
@@ -79,28 +68,119 @@ body {
     animation: ghost-emerge 1.3s cubic-bezier(0.4, 0, 0.2, 1) 0.55s backwards;
 }
 .wall { animation: wall-light 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.45s backwards; }
-.ghost-look { transform: translate(var(--look-x, 0px), var(--look-y, 0px)); }
 .ghost-pupil {
     transform-box: fill-box;
     transform-origin: center;
-    animation: ghost-open 0.45s var(--ease) 0.15s backwards, ghost-blink 7s linear 3s infinite;
+    animation: ghost-open 0.45s var(--ease) 0.15s backwards;
 }
 @keyframes ghost-emerge { from { filter: brightness(0) drop-shadow(0 16px 18px rgba(0, 0, 0, 0.8)); } }
 @keyframes wall-light { from { opacity: 0; } }
 @keyframes ghost-open { from { transform: scaleY(0); } }
-@keyframes ghost-blink {
-    0%, 93%, 96.5%, 100% { transform: scaleY(1); }
-    94.5%, 95% { transform: scaleY(0.06); }
+
+/*
+ * Manifesti della sezione About. La carta e' un'immagine con i bordi strappati (poster-*.webp).
+ * L'angolo si piega davvero: --fold dice quanto, il foglio viene tagliato lungo la piega e lo
+ * stesso angolo, visto da dietro, si ribalta dall'altra parte (.poster-flap).
+ */
+@property --fold {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
 }
-/* Sul telefono non c'e' il mouse da seguire: ogni tanto si guarda intorno da solo */
-@media (hover: none) {
-    .ghost-look { animation: ghost-glance 11s var(--ease) 4s infinite; }
+.poster {
+    --fold: 62px;
+    --paper: var(--paper-tall);
+    position: relative;
+    aspect-ratio: 860 / 1240;
+    container-type: inline-size;
+    overflow: clip;
+    rotate: var(--tilt);
+    transition: --fold 0.6s var(--ease), rotate 0.6s var(--ease);
 }
-@keyframes ghost-glance {
-    0%, 18%, 62%, 100% { transform: translate(0, 0); }
-    22%, 36% { transform: translate(-15px, 4px); }
-    40%, 56% { transform: translate(14px, 5px); }
+.poster-sheet { position: absolute; inset: 0; }
+.poster-print {
+    position: absolute;
+    inset: 51% 9% 6.5%;
+    display: flex;
+    flex-direction: column;
 }
+.poster-title {
+    width: max-content;
+    font-size: 13.8cqw;
+    line-height: 0.88;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    -webkit-mask: url('../components/poster-worn.webp') 0 0 / 360px;
+    mask: url('../components/poster-worn.webp') 0 0 / 360px;
+}
+.poster-print p { margin-top: 0.75rem; font-size: clamp(0.875rem, 3.7cqw, 1.0625rem); line-height: 1.5; }
+.poster-print > div { margin-top: auto; }
+.poster-flap {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    -webkit-mask: var(--paper) 0 0 / 100% 100%;
+    mask: var(--paper) 0 0 / 100% 100%;
+    background: linear-gradient(var(--toward), transparent calc(100% - var(--fold) * 0.708), #77777d calc(100% - var(--fold) * 0.7), #f1f1f4 calc(100% - var(--fold) * 0.58), #c9c9cf calc(100% - var(--fold) * 0.3), #a9a9b0);
+}
+/* Ombra dell'angolo piegato sul foglio */
+.poster-sheet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(var(--toward), transparent calc(100% - var(--fold) * 1.75), rgb(0 0 0 / var(--shade)) calc(100% - var(--fold) * 1.1));
+    -webkit-mask: var(--paper) 0 0 / 100% 100%;
+    mask: var(--paper) 0 0 / 100% 100%;
+}
+.poster[data-corner='br'] { --toward: 135deg; }
+.poster[data-corner='br'] .poster-sheet { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%); }
+.poster[data-corner='br'] .poster-flap {
+    clip-path: polygon(100% calc(100% - var(--fold)), 100% 100%, calc(100% - var(--fold)) 100%);
+    transform: matrix(0, -1, -1, 0, 0, 0);
+    transform-origin: calc(100% - var(--fold)) 100%;
+}
+.poster[data-corner='tr'] { --toward: 45deg; }
+.poster[data-corner='tr'] .poster-sheet { clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%); }
+.poster[data-corner='tr'] .poster-flap {
+    clip-path: polygon(calc(100% - var(--fold)) 0, 100% 0, 100% var(--fold));
+    transform: matrix(0, 1, 1, 0, 0, 0);
+    transform-origin: calc(100% - var(--fold)) 0;
+}
+@media (hover: hover) {
+    .poster:hover { --fold: 138px; rotate: calc(var(--tilt) * 0.35); z-index: 1; }
+}
+@media (min-width: 1024px) {
+    .poster { position: absolute; --paper: var(--paper-wide); }
+    .poster-wide { aspect-ratio: 1240 / 752; }
+    .poster-wide .poster-print { inset: 13% 52% 11% 6.5%; }
+    .poster-wide .poster-title { font-size: 8.2cqw; }
+    .poster-wide .poster-print p { font-size: clamp(0.875rem, 2.2cqw, 1.0625rem); }
+}
+/* Arriva come sbattuto sul muro */
+[data-view] .m-slap { animation: m-slap 0.5s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+[data-view='wait'] .m-slap { animation-play-state: paused; }
+@keyframes m-slap { from { opacity: 0; scale: 1.14; rotate: calc(var(--tilt) * 3.5); } }
+
+/*
+ * Artigliate in apertura (claws.ts). Finche' e' buio quello che c'e' dietro sta fermo, tranne
+ * gli occhi; muro e fantasmino sono gia' illuminati, perche' la luce arriva dagli strappi.
+ * Se la pagina tarda a partire, dopo 2,5 secondi il nero se ne va da solo.
+ */
+.claw-intro { display: none; }
+[data-intro='dark'] .claw-intro, [data-intro='torn'] .claw-intro {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+[data-intro='dark'] .claw-intro { background: #09090B; animation: claw-giveup 0.3s 2.5s forwards; }
+[data-intro='dark'] :is(.m-rise, .m-slap, .m-title > span) { animation-play-state: paused; }
+[data-intro] :is(.wall, .ghost-body) { animation: none; }
+@keyframes claw-giveup { to { opacity: 0; visibility: hidden; } }
 
 /* Custom Scrollbar */
 ::-webkit-scrollbar {

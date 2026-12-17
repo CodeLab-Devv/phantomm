@@ -4,11 +4,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const chakra = Chakra_Petch({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-chakra',
-});
+const chakra = Chakra_Petch({ subsets: ['latin'], weight: '700', variable: '--font-chakra' });
 
 export const metadata: Metadata = {
   title: 'PHANTOMM | FiveM Competitive Team',
@@ -26,18 +22,25 @@ const STRIP_EXTENSION_ATTRIBUTES = `(() => {
   addEventListener('load', () => setTimeout(() => observer.disconnect(), 5000));
 })()`;
 
+// Ogni volta che si apre il sito copre tutto di nero, prima che si veda qualcosa: poi claws.ts
+// lo strappa. Senza JavaScript non si copre niente.
+const START_INTRO = `document.documentElement.dataset.intro = 'dark'`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
       data-scroll-behavior="smooth"
       className={`${inter.variable} ${chakra.variable} scroll-smooth dark`}
+      suppressHydrationWarning
     >
-      {process.env.NODE_ENV === 'development' && (
-        <head>
-          <script dangerouslySetInnerHTML={{ __html: STRIP_EXTENSION_ATTRIBUTES }} />
-        </head>
-      )}
+      <head>
+        {/* suppressHydrationWarning: le estensioni infilano qui anche script loro, e React li scambia per questi */}
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: START_INTRO }} />
+        {process.env.NODE_ENV === 'development' && (
+          <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: STRIP_EXTENSION_ATTRIBUTES }} />
+        )}
+      </head>
       <body className="antialiased selection:bg-white selection:text-obsidian" suppressHydrationWarning>
         {children}
       </body>

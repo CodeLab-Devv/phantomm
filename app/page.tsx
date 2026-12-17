@@ -1,4 +1,5 @@
 import About from '@/components/About';
+import ClawIntro from '@/components/ClawIntro';
 import Footer from '@/components/Footer';
 import GhostTrail from '@/components/GhostTrail';
 import Hero from '@/components/Hero';
@@ -21,6 +22,7 @@ export default async function Page() {
         <Footer />
       </About>
       <GhostTrail />
+      <ClawIntro />
     </LiveRosterProvider>
   );
 }
