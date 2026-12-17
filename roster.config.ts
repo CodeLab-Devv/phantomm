@@ -75,6 +75,7 @@ export const HIDDEN_ROLES: Record<string, string> = {
   '1582407291205058641': 'friends',
   '1582159895179042948': 'Phantom',
   '1582146367692742726': 'Informativa',
+  '1582861183403163728': 'B.D',
 };
 
 /** Bot da non mostrare quando il nostro bot e' spento (da acceso li riconosce da solo). */
