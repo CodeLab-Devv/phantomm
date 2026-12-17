@@ -5,6 +5,8 @@ import type { Activity, RosterMember, RosterTier, Status } from '@/lib/types';
 import InView from './InView';
 import { useLiveRoster } from './LiveRoster';
 import { turn } from './motion';
+import official from './stencil-official.webp';
+import roster from './stencil-roster.webp';
 
 /** Ogni stato ha un colore (rgb, usato con trasparenze diverse) e una forma sua, come su Discord. */
 const STATUS: Record<Status, { label: string; rgb: string; text: string; icon: string }> = {
@@ -43,11 +45,13 @@ export default function Roster() {
         <InView className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <span className="m-rise inline-block text-xs font-bold uppercase tracking-[0.2em] text-silver">{'02 // ACTIVE LINEUP'}</span>
-            <h2 className="m-title mt-2 font-display font-bold text-3xl sm:text-5xl text-white uppercase tracking-tight">
-              <span style={turn(1)}>Official Roster</span>
+            {/* Titolo verniciato sul muro: due immagini, cosi' sul telefono va a capo da solo */}
+            <h2 className="stencil mt-5 max-md:mb-5">
+              <img src={official.src} width={official.width} height={official.height} alt="Official" loading="lazy" draggable={false} style={turn(1)} />
+              <img src={roster.src} width={roster.width} height={roster.height} alt="Roster" loading="lazy" draggable={false} style={turn(1, 420)} />
             </h2>
           </div>
-          <div style={turn(4)} className="m-rise flex items-center gap-3">
+          <div style={turn(4)} className="m-rise flex shrink-0 items-center gap-3">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white/60 opacity-75" />
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white" />
@@ -58,7 +62,7 @@ export default function Roster() {
           </div>
         </InView>
 
-        <div className="mt-12 space-y-12">
+        <div className="mt-12 md:mt-16 space-y-12">
           {tiers.map((tier, i) => (
             <Tier key={tier.role} tier={tier} rank={i + 1} />
           ))}

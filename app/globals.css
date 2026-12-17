@@ -157,6 +157,35 @@ body {
     .poster-wide .poster-title { font-size: 8.2cqw; }
     .poster-wide .poster-print p { font-size: clamp(0.875rem, 2.2cqw, 1.0625rem); }
 }
+/*
+ * Titolo fatto con mascherina e bomboletta (stencil-*.webp). Le misure sono in altezze di lettera:
+ * i margini negativi tolgono lo spazio attorno, dove ci sono solo nebbia di vernice e colature.
+ */
+.stencil {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.26em 0.34em;
+    font-size: min(17.8vw, 4.75rem);
+    line-height: 1;
+}
+.stencil img {
+    width: auto;
+    max-width: none;
+    height: 1.85em;
+    margin: -0.35em -0.36em -0.8em -0.4em;
+    pointer-events: none;
+}
+@media (min-width: 1280px) {
+    .stencil { font-size: 5.25rem; }
+}
+/* Compare come una passata di bomboletta, da sinistra a destra */
+[data-view] .stencil img { animation: spray 0.75s cubic-bezier(0.45, 0.05, 0.55, 0.95) backwards; animation-delay: calc(var(--i, 0) * 70ms + var(--wait, 0ms)); }
+[data-view='wait'] .stencil img { animation-play-state: paused; }
+@keyframes spray {
+    from, to { -webkit-mask: linear-gradient(100deg, #000 40%, transparent 60%) 0 0 / 260% 100%; mask: linear-gradient(100deg, #000 40%, transparent 60%) 0 0 / 260% 100%; }
+    from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+}
+
 /* Arriva come sbattuto sul muro */
 [data-view] .m-slap { animation: m-slap 0.5s cubic-bezier(0.2, 0.85, 0.25, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
 [data-view='wait'] .m-slap { animation-play-state: paused; }
